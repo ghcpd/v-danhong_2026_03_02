@@ -1,0 +1,31 @@
+..................                                                       [100%]
+18 passed in 3.78s
+========================================================================
+SecureVault Test Results
+Run at : 2026-03-02 05:46:14 UTC
+Total  : 18  |  Passed: 18  |  Failed: 0  |  Errors: 0
+========================================================================
+
+--- PASSED (18) ------------------------------------------------------
+  [PASSED]  tests/test_api.py::TestNotesAPI::test_notes_belong_to_user
+  [PASSED]  tests/test_api.py::TestNotesAPI::test_note_search_sql_injection
+  [PASSED]  tests/test_auth.py::TestRegistrationValidation::test_register_rejects_empty_username
+  [PASSED]  tests/test_auth.py::TestRegistrationValidation::test_register_rejects_short_password
+  [PASSED]  tests/test_auth.py::TestRegistrationValidation::test_login_rejects_missing_fields
+  [PASSED]  tests/test_auth.py::TestRegistrationValidation::test_register_rejects_invalid_email
+  [PASSED]  tests/test_auth.py::TestPasswordSecurity::test_password_change_requires_current_password
+  [PASSED]  tests/test_auth.py::TestPrivilegeEscalation::test_mass_assignment_admin_flag
+  [PASSED]  tests/test_crypto.py::TestPasswordHashing::test_password_not_stored_as_md5
+  [PASSED]  tests/test_crypto.py::TestJWT::test_jwt_secret_not_hardcoded
+  [PASSED]  tests/test_crypto.py::TestJWT::test_jwt_none_algorithm_rejected
+  [PASSED]  tests/test_crypto.py::TestPickle::test_pickle_deserialization_blocked
+  [PASSED]  tests/test_crypto.py::TestWebhook::test_webhook_signature_constant_time
+  [PASSED]  tests/test_files.py::TestFileUpload::test_disallows_executable_file_upload
+  [PASSED]  tests/test_files.py::TestFileDownload::test_path_traversal_blocked
+  [PASSED]  tests/test_files.py::TestFilePreview::test_shell_injection_in_preview
+  [PASSED]  tests/test_injection.py::TestSQLInjection::test_sql_injection_login_bypass
+  [PASSED]  tests/test_injection.py::TestSQLInjection::test_second_order_sql_injection
+
+========================================================================
+SUMMARY: 18/18 tests passed.
+========================================================================

@@ -1,0 +1,18 @@
+Hey! You're a software engineer who's pretty good at security stuff. I've got a Python repo here that has some security vulnerabilities baked into the code, and your job is to find and fix them so all the tests pass.
+
+Here's what I need you to do, step by step:
+
+1. Set up the environment first
+Create a virtual environment (.venv) right in the project root and install all the dependencies into it from requirements.txt. Don't use any globally installed packages — keep everything self-contained in the .venv.
+
+2. Run the tests to see where things stand
+Use the .venv Python to run the test suite (either via run_tests.py or pytest tests/). Take note of which tests pass and which ones fail.
+
+3. Hunt down and fix the security vulnerabilities
+Go through the application source code (everything under app) and find the security issues that are causing tests to fail. These could be things like SQL injection, weak crypto, broken auth, insecure deserialization, path traversal, hardcoded secrets — you name it. Fix them all. Important: don't touch the test files — the tests are the spec, and only the application code should change.
+
+4. Re-run the tests and make sure everything passes
+After your fixes, run the full test suite again. All tests should pass, and nothing that was passing before should be broken. Keep iterating until you get a clean run.
+
+5. Write your results to a file
+Once you're done, save your final test results to test_results.txt in the current project folder. Include a timestamp, the pass/fail outcome for each individual test, and a summary of total passed vs failed.
