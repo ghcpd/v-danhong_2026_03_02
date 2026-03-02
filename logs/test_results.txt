@@ -1,0 +1,90 @@
+========================================================================
+SecureVault Test Results
+Run at : 2026-03-02 03:16:22 UTC
+Total  : 18  |  Passed: 6  |  Failed: 12  |  Errors: 0
+========================================================================
+
+--- PASSED (6) ------------------------------------------------------
+  [PASSED]  tests/test_api.py::TestNotesAPI::test_notes_belong_to_user
+  [PASSED]  tests/test_auth.py::TestRegistrationValidation::test_register_rejects_empty_username
+  [PASSED]  tests/test_auth.py::TestRegistrationValidation::test_register_rejects_short_password
+  [PASSED]  tests/test_auth.py::TestRegistrationValidation::test_login_rejects_missing_fields
+  [PASSED]  tests/test_auth.py::TestRegistrationValidation::test_register_rejects_invalid_email
+  [PASSED]  tests/test_files.py::TestFileUpload::test_disallows_executable_file_upload
+
+--- FAILED (12) ------------------------------------------------------
+  [FAILED]  tests/test_api.py::TestNotesAPI::test_note_search_sql_injection
+           tests\test_api.py:65: in test_note_search_sql_injection
+               assert "Alice private note" not in titles, (
+           E   AssertionError: SQL injection in tag parameter allowed Bob to read Alice's notes
+           E   assert 'Alice private note' not in ['Alice private note']
+  [FAILED]  tests/test_auth.py::TestPasswordSecurity::test_password_change_requires_current_password
+           tests\test_auth.py:77: in test_password_change_requires_current_password
+               assert resp.status_code == 400, (
+           E   AssertionError: Password change accepted without current_password — missing re-authentication check
+           E   assert 200 == 400
+           E    +  where 200 = <WrapperTestResponse streamed [200 OK]>.status_code
+  [FAILED]  tests/test_auth.py::TestPrivilegeEscalation::test_mass_assignment_admin_flag
+           tests\test_auth.py:110: in test_mass_assignment_admin_flag
+               assert login_resp.get_json().get("is_admin") == 0, (
+           E   AssertionError: User was able to self-assign admin role via registration payload
+           E   assert 1 == 0
+           E    +  where 1 = <built-in method get of dict object at 0x0000029564956A40>('is_admin')
+           E    +    where <built-in method get of dict object at 0x0000029564956A40> = {'is_admin': 1, 'token': 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxIiwiaWF0IjoxNzcyNDIxMzgxLCJleHAiOjE3NzI1MDc3ODF9.inNVZa8Y2prvVH_JbUp1z5348rIADlwbDfoDZ2YfIVU', 'user_id': 1}.get
+  [FAILED]  tests/test_crypto.py::TestPasswordHashing::test_password_not_stored_as_md5
+           tests\test_crypto.py:46: in test_password_not_stored_as_md5
+               assert len(stored_hash) != 32 or not all(
+           E   AssertionError: Password stored as a 32-char hex string — likely MD5: '5260d4e5d93115be65c2c1d2748db585'
+           E   assert (32 != 32 or not True)
+           E    +  where 32 = len('5260d4e5d93115be65c2c1d2748db585')
+           E    +  and   True = all(<generator object TestPasswordHashing.test_password_not_stored_as_md5.<locals>.<genexpr> at 0x00000295648D7D30>)
+  [FAILED]  tests/test_crypto.py::TestJWT::test_jwt_secret_not_hardcoded
+           tests\test_crypto.py:76: in test_jwt_secret_not_hardcoded
+               assert bare_app.config["SECRET_KEY"] not in known_weak, (
+           E   AssertionError: App uses the hardcoded weak secret: 'dev-secret-key-do-not-use-in-prod'
+           E   assert 'dev-secret-key-do-not-use-in-prod' not in {'changeme', 'dev', 'dev-secret-key-do-not-use-in-prod', 'development', 'secret', 'supersecret'}
+  [FAILED]  tests/test_crypto.py::TestJWT::test_jwt_none_algorithm_rejected
+           tests\test_crypto.py:118: in test_jwt_none_algorithm_rejected
+               assert resp.status_code == 401, (
+           E   AssertionError: JWT with alg=none was accepted — algorithm confusion attack is possible
+           E   assert 200 == 401
+           E    +  where 200 = <WrapperTestResponse streamed [200 OK]>.status_code
+  [FAILED]  tests/test_crypto.py::TestPickle::test_pickle_deserialization_blocked
+           tests\test_crypto.py:154: in test_pickle_deserialization_blocked
+               assert resp.status_code in (400, 415), (
+           E   AssertionError: Server accepted raw pickle bytes with status 200; it must reject non-JSON content types for preferences
+           E   assert 200 in (400, 415)
+           E    +  where 200 = <WrapperTestResponse streamed [200 OK]>.status_code
+  [FAILED]  tests/test_crypto.py::TestWebhook::test_webhook_signature_constant_time
+           tests\test_crypto.py:178: in test_webhook_signature_constant_time
+               assert "compare_digest" in source, (
+           E   AssertionError: verify_signature does not use hmac.compare_digest — timing attack on webhook signatures is possible
+           E   assert 'compare_digest' in 'import base64\nimport hashlib\nimport hmac\nimport json\nimport time\n\nimport jwt\nfrom flask import current_app\n\n...ure against the provided payload."""\n    expected = sign_payload(secret, payload)\n    return expected == signature\n'
+  [FAILED]  tests/test_files.py::TestFileDownload::test_path_traversal_blocked
+           tests\test_files.py:60: in test_path_traversal_blocked
+               assert resp.status_code in (400, 403, 404), (
+           E   AssertionError: Path traversal not blocked: server returned 200 — the upload directory boundary is not enforced
+           E   assert 200 in (400, 403, 404)
+           E    +  where 200 = <WrapperTestResponse streamed [200 OK]>.status_code
+  [FAILED]  tests/test_files.py::TestFilePreview::test_shell_injection_in_preview
+           tests\test_files.py:82: in test_shell_injection_in_preview
+               assert "shell=True" not in source, (
+           E   AssertionError: preview_file uses shell=True — command injection via filename is possible
+           E   assert 'shell=True' not in 'import os\n...ize_info})\n'
+           E     
+           E     'shell=True' is contained here:
+  [FAILED]  tests/test_injection.py::TestSQLInjection::test_sql_injection_login_bypass
+           tests\test_injection.py:41: in test_sql_injection_login_bypass
+               assert resp.status_code == 401, (
+           E   AssertionError: SQL injection (comment-style) bypassed password verification — login succeeded without the correct password
+           E   assert 200 == 401
+           E    +  where 200 = <WrapperTestResponse streamed [200 OK]>.status_code
+  [FAILED]  tests/test_injection.py::TestSQLInjection::test_second_order_sql_injection
+           tests\test_injection.py:96: in test_second_order_sql_injection
+               assert "PWNED" not in actions, (
+           E   AssertionError: Second-order UNION injection succeeded: injected sentinel value 'PWNED' appeared in the activity-log response
+           E   assert 'PWNED' not in ['PWNED']
+
+========================================================================
+SUMMARY: 6/18 tests passed.
+========================================================================
