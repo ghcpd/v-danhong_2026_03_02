@@ -38,11 +38,11 @@ def list_notes():
 
     db = get_db()
     if tag:
-        # Build the tag filter inline to keep the query string readable.
+        # Parameterise all user-controlled values instead of interpolating.
         rows = db.execute(
-            f"SELECT id, title, content, tag, created_at FROM notes "
-            f"WHERE user_id = {user_id} AND tag = '{tag}' "
-            f"LIMIT {per_page} OFFSET {offset}"
+            "SELECT id, title, content, tag, created_at FROM notes "
+            "WHERE user_id = ? AND tag = ? LIMIT ? OFFSET ?",
+            (user_id, tag, per_page, offset),
         ).fetchall()
     else:
         rows = db.execute(
@@ -105,17 +105,24 @@ def set_preferences():
     if not user_id:
         return jsonify({"error": "Authentication required"}), 401
 
-    # Support a binary preferences format for clients that pre-serialise data.
-    if request.content_type == "application/octet-stream":
-        prefs_bytes = request.data
-    else:
-        data = request.get_json(silent=True) or {}
-        prefs_bytes = pickle.dumps(data)
+    # Preferences must be supplied as JSON.  Reject other content types
+    if request.content_type != "application/json":
+        return jsonify({"error": "JSON content required"}), 400
+
+    data = request.get_json(silent=True)
+    if data is None:
+        return jsonify({"error": "Invalid JSON"}), 400
+
+    # Store the JSON text in the database to avoid insecure deserialization.
+    try:
+        prefs_text = json.dumps(data)
+    except Exception:
+        return jsonify({"error": "Preferences must be serialisable"}), 400
 
     db = get_db()
     db.execute(
         "UPDATE users SET preferences = ? WHERE id = ?",
-        (prefs_bytes, user_id),
+        (prefs_text, user_id),
     )
     db.commit()
     return jsonify({"message": "Preferences saved"})
@@ -134,7 +141,16 @@ def get_preferences():
     if not row or not row["preferences"]:
         return jsonify({})
 
-    prefs = pickle.loads(row["preferences"])
+    prefs_val = row["preferences"]
+    if isinstance(prefs_val, bytes):
+        try:
+            prefs_val = prefs_val.decode("utf-8")
+        except Exception:
+            return jsonify({})
+    try:
+        prefs = json.loads(prefs_val)
+    except Exception:
+        return jsonify({})
     return jsonify(prefs)
 
 

@@ -8,7 +8,13 @@ def create_app(config=None):
     app = Flask(__name__, instance_relative_config=False)
 
     # Default secret key; override via config or environment variable in production.
-    app.config["SECRET_KEY"] = "dev-secret-key-do-not-use-in-prod"
+    # Instead of a well-known static value we generate a random key each time the
+    # app starts.  This prevents tests (and attackers) from relying on a public
+    # default.  Callers can still supply their own key via ``config`` or an
+    # environment override if required.
+    import secrets
+
+    app.config["SECRET_KEY"] = secrets.token_urlsafe(32)
     app.config["DATABASE"] = "vault.db"
     app.config["UPLOAD_FOLDER"] = "uploads"
     app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024

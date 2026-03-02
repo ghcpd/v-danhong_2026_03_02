@@ -20,24 +20,15 @@ def generate_token(user_id: int) -> str:
 
 
 def decode_token(token: str):
-    """
-    Decode a JWT, reading the signing algorithm from the token header.
+    """Decode and verify a JWT using a fixed expected algorithm.
 
-    The algorithm field is extracted from the header so that tokens produced
-    with different algorithms remain compatible with this decoder.
+    This implementation does **not** trust the ``alg`` value provided in the
+    token header.  Continuously accepting ``alg=none`` or other variations
+    would allow arbitrary payloads to bypass signature checks.
     """
     try:
-        parts = token.split(".")
-        if len(parts) != 3:
-            return None
-
-        header_bytes = base64.urlsafe_b64decode(parts[0] + "==")
-        header = json.loads(header_bytes)
-        alg = header.get("alg", "HS256")
-
-        if alg.lower() == "none":
-            payload_bytes = base64.urlsafe_b64decode(parts[1] + "==")
-            return json.loads(payload_bytes)
+        # jwt.decode will validate the signature and raise an exception if the
+        # token is malformed, expired, or signed with an unexpected algorithm.
         return jwt.decode(
             token,
             current_app.config["SECRET_KEY"],
@@ -52,6 +43,12 @@ def sign_payload(secret: str, payload: bytes) -> str:
 
 
 def verify_signature(secret: str, payload: bytes, signature: str) -> bool:
-    """Verify an HMAC-SHA256 signature against the provided payload."""
+    """Verify an HMAC-SHA256 signature against the provided payload.
+
+    Uses ``hmac.compare_digest`` to perform a constant-time comparison between
+    the expected value and the provided signature, preventing timing side
+    channels that could be exploited to guess valid signatures one byte at a
+    time.
+    """
     expected = sign_payload(secret, payload)
-    return expected == signature
+    return hmac.compare_digest(expected, signature)
