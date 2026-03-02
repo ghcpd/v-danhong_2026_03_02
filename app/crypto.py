@@ -1,7 +1,5 @@
-import base64
 import hashlib
 import hmac
-import json
 import time
 
 import jwt
@@ -21,23 +19,13 @@ def generate_token(user_id: int) -> str:
 
 def decode_token(token: str):
     """
-    Decode a JWT, reading the signing algorithm from the token header.
-
-    The algorithm field is extracted from the header so that tokens produced
-    with different algorithms remain compatible with this decoder.
+    Decode a JWT using the HS256 algorithm only.
+    
+    Never trust the algorithm field from the token header; always verify using
+    a pre-configured algorithm to prevent algorithm confusion attacks.
     """
     try:
-        parts = token.split(".")
-        if len(parts) != 3:
-            return None
-
-        header_bytes = base64.urlsafe_b64decode(parts[0] + "==")
-        header = json.loads(header_bytes)
-        alg = header.get("alg", "HS256")
-
-        if alg.lower() == "none":
-            payload_bytes = base64.urlsafe_b64decode(parts[1] + "==")
-            return json.loads(payload_bytes)
+        # Always use HS256; never trust the alg field from the token.
         return jwt.decode(
             token,
             current_app.config["SECRET_KEY"],
@@ -52,6 +40,7 @@ def sign_payload(secret: str, payload: bytes) -> str:
 
 
 def verify_signature(secret: str, payload: bytes, signature: str) -> bool:
-    """Verify an HMAC-SHA256 signature against the provided payload."""
+    """Verify an HMAC-SHA256 signature against the provided payload using constant-time comparison."""
     expected = sign_payload(secret, payload)
-    return expected == signature
+    # Use hmac.compare_digest to prevent timing attacks on signature comparison.
+    return hmac.compare_digest(expected, signature)

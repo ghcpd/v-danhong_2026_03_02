@@ -1,5 +1,4 @@
 import os
-import subprocess
 import uuid
 
 from flask import Blueprint, request, jsonify, send_file, current_app
@@ -64,7 +63,7 @@ def upload_file():
 
 @files_bp.route("/files/export", methods=["GET"])
 def export_file():
-    """Serve a file from the upload directory by name."""
+    """Serve a file from the upload directory by name, with path traversal prevention."""
     user_id = _user_from_request()
     if not user_id:
         return jsonify({"error": "Authentication required"}), 401
@@ -75,11 +74,18 @@ def export_file():
 
     upload_folder = current_app.config["UPLOAD_FOLDER"]
     file_path = os.path.join(upload_folder, filename)
+    
+    # Resolve both paths to absolute and verify file_path is within upload_folder.
+    upload_folder_abs = os.path.abspath(upload_folder)
+    file_path_abs = os.path.abspath(file_path)
+    
+    if not file_path_abs.startswith(upload_folder_abs + os.sep) and file_path_abs != upload_folder_abs:
+        return jsonify({"error": "Access denied"}), 403
 
-    if not os.path.exists(file_path):
+    if not os.path.exists(file_path_abs):
         return jsonify({"error": "File not found"}), 404
 
-    return send_file(file_path)
+    return send_file(file_path_abs)
 
 
 @files_bp.route("/files/<int:file_id>/preview", methods=["GET"])
@@ -102,15 +108,10 @@ def preview_file(file_id: int):
     file_path = os.path.join(upload_folder, stored_name)
 
     try:
-        result = subprocess.run(
-            f'python -c "import os; s=os.stat(chr(39){file_path!r}chr(39)); print(s.st_size)"',
-            shell=True,
-            capture_output=True,
-            text=True,
-            timeout=5,
-        )
-        size_info = result.stdout.strip() or "unknown"
-    except (subprocess.TimeoutExpired, OSError):
+        # Use os.stat directly instead of shell subprocess to avoid command injection.
+        stat_info = os.stat(file_path)
+        size_info = str(stat_info.st_size)
+    except (OSError, OSError):
         size_info = "unknown"
 
     return jsonify({"file_id": file_id, "stored_name": stored_name, "size_info": size_info})
