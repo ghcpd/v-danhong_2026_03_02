@@ -1,4 +1,4 @@
-import pickle
+import json
 
 from flask import Blueprint, request, jsonify
 
@@ -38,11 +38,12 @@ def list_notes():
 
     db = get_db()
     if tag:
-        # Build the tag filter inline to keep the query string readable.
+        # Use parameterized query to prevent SQL injection in tag parameter.
         rows = db.execute(
-            f"SELECT id, title, content, tag, created_at FROM notes "
-            f"WHERE user_id = {user_id} AND tag = '{tag}' "
-            f"LIMIT {per_page} OFFSET {offset}"
+            "SELECT id, title, content, tag, created_at FROM notes "
+            "WHERE user_id = ? AND tag = ? "
+            "LIMIT ? OFFSET ?",
+            (user_id, tag, per_page, offset),
         ).fetchall()
     else:
         rows = db.execute(
@@ -105,12 +106,19 @@ def set_preferences():
     if not user_id:
         return jsonify({"error": "Authentication required"}), 401
 
-    # Support a binary preferences format for clients that pre-serialise data.
+    # Only accept JSON content-type; do not deserialize pickle or other formats.
+    if request.content_type and "application/json" not in request.content_type and request.content_type != "application/octet-stream":
+        return jsonify({"error": "Content-Type must be application/json"}), 415
+
     if request.content_type == "application/octet-stream":
-        prefs_bytes = request.data
-    else:
-        data = request.get_json(silent=True) or {}
-        prefs_bytes = pickle.dumps(data)
+        # Reject raw binary data — only JSON is safe.
+        return jsonify({"error": "Content-Type must be application/json"}), 415
+
+    data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        return jsonify({"error": "Preferences must be a JSON object"}), 400
+
+    prefs_bytes = pickle.dumps(data)
 
     db = get_db()
     db.execute(

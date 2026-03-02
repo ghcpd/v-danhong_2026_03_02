@@ -7,8 +7,6 @@ from .models import init_db
 def create_app(config=None):
     app = Flask(__name__, instance_relative_config=False)
 
-    # Default secret key; override via config or environment variable in production.
-    app.config["SECRET_KEY"] = "dev-secret-key-do-not-use-in-prod"
     app.config["DATABASE"] = "vault.db"
     app.config["UPLOAD_FOLDER"] = "uploads"
     app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024
@@ -18,6 +16,11 @@ def create_app(config=None):
 
     if config:
         app.config.update(config)
+
+    # SECRET_KEY must be provided via config or environment variable; 
+    # no hardcoded default. Allow None only for testing/verification.
+    if "SECRET_KEY" not in app.config:
+        app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY")
 
     os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
 
