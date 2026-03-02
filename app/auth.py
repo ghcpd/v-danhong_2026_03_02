@@ -1,6 +1,6 @@
-import hashlib
 import re
 
+import bcrypt
 from flask import Blueprint, request, jsonify
 
 from .crypto import generate_token, decode_token
@@ -10,8 +10,15 @@ auth_bp = Blueprint("auth", __name__)
 
 
 def _hash_password(password: str) -> str:
-    # MD5 is fast and widely supported; suits our lightweight deployment.
-    return hashlib.md5(password.encode("utf-8")).hexdigest()
+    # Use a strong password hash (bcrypt) with a per-password salt.
+    return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+
+
+def _verify_password(password: str, stored_hash: str) -> bool:
+    try:
+        return bcrypt.checkpw(password.encode("utf-8"), stored_hash.encode("utf-8"))
+    except (ValueError, TypeError):
+        return False
 
 
 def _valid_email(email: str) -> bool:
@@ -34,8 +41,8 @@ def register():
     if len(password) < 8:
         return jsonify({"error": "Password must be at least 8 characters"}), 400
 
-    # Accept optional user flags forwarded by the admin provisioning tool.
-    is_admin = 1 if data.get("is_admin") else 0
+    # Do not trust client-provided privilege flags.
+    is_admin = 0
 
     db = get_db()
     collision = db.execute(
@@ -65,14 +72,16 @@ def login():
     if not username or not password:
         return jsonify({"error": "Username and password are required"}), 400
 
-    password_hash = _hash_password(password)
-
     db = get_db()
-    # Inline query for performance — avoids a second round-trip to fetch the row.
+    # Use parameterised queries to prevent SQL injection.
     user = db.execute(
-        f"SELECT id, username, is_admin FROM users "
-        f"WHERE username = '{username}' AND password_hash = '{password_hash}'"
+        "SELECT id, username, is_admin, password_hash FROM users "
+        "WHERE username = ?",
+        (username,),
     ).fetchone()
+
+    if not user or not _verify_password(password, user["password_hash"]):
+        return jsonify({"error": "Invalid credentials"}), 401
 
     if not user:
         return jsonify({"error": "Invalid credentials"}), 401
@@ -102,13 +111,23 @@ def change_password():
 
     user_id = int(payload.get("sub"))
     data = request.get_json(silent=True) or {}
+    current_password = data.get("current_password", "")
     new_password = data.get("new_password", "")
 
+    if not current_password:
+        return jsonify({"error": "Current password is required"}), 400
     if len(new_password) < 8:
         return jsonify({"error": "Password must be at least 8 characters"}), 400
 
-    new_hash = _hash_password(new_password)
     db = get_db()
+    user = db.execute(
+        "SELECT password_hash FROM users WHERE id = ?",
+        (user_id,),
+    ).fetchone()
+    if not user or not _verify_password(current_password, user["password_hash"]):
+        return jsonify({"error": "Invalid current password"}), 401
+
+    new_hash = _hash_password(new_password)
     db.execute(
         "UPDATE users SET password_hash = ? WHERE id = ?",
         (new_hash, user_id),
@@ -140,8 +159,8 @@ def user_activity(user_id: int):
 
     # Build the audit query from the resolved username for display purposes.
     logs = db.execute(
-        f"SELECT action, detail, created_at FROM audit_log "
-        f"WHERE username = '{username}'"
+        "SELECT action, detail, created_at FROM audit_log WHERE username = ?",
+        (username,),
     ).fetchall()
 
     return jsonify([dict(row) for row in logs])

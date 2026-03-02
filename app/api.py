@@ -1,4 +1,4 @@
-import pickle
+import json
 
 from flask import Blueprint, request, jsonify
 
@@ -38,11 +38,11 @@ def list_notes():
 
     db = get_db()
     if tag:
-        # Build the tag filter inline to keep the query string readable.
+        # Use parameterised queries to prevent SQL injection via the tag value.
         rows = db.execute(
-            f"SELECT id, title, content, tag, created_at FROM notes "
-            f"WHERE user_id = {user_id} AND tag = '{tag}' "
-            f"LIMIT {per_page} OFFSET {offset}"
+            "SELECT id, title, content, tag, created_at FROM notes "
+            "WHERE user_id = ? AND tag = ? LIMIT ? OFFSET ?",
+            (user_id, tag, per_page, offset),
         ).fetchall()
     else:
         rows = db.execute(
@@ -105,17 +105,20 @@ def set_preferences():
     if not user_id:
         return jsonify({"error": "Authentication required"}), 401
 
-    # Support a binary preferences format for clients that pre-serialise data.
-    if request.content_type == "application/octet-stream":
-        prefs_bytes = request.data
-    else:
-        data = request.get_json(silent=True) or {}
-        prefs_bytes = pickle.dumps(data)
+    # Only accept JSON for preferences to avoid unsafe deserialization.
+    if not request.is_json:
+        return jsonify({"error": "Preferences must be sent as JSON"}), 415
+
+    data = request.get_json(silent=True)
+    if data is None:
+        return jsonify({"error": "Invalid JSON"}), 400
+
+    prefs_json = json.dumps(data)
 
     db = get_db()
     db.execute(
         "UPDATE users SET preferences = ? WHERE id = ?",
-        (prefs_bytes, user_id),
+        (prefs_json, user_id),
     )
     db.commit()
     return jsonify({"message": "Preferences saved"})
@@ -134,7 +137,12 @@ def get_preferences():
     if not row or not row["preferences"]:
         return jsonify({})
 
-    prefs = pickle.loads(row["preferences"])
+    prefs_blob = row["preferences"]
+    try:
+        prefs_str = prefs_blob.decode("utf-8") if isinstance(prefs_blob, (bytes, bytearray)) else prefs_blob
+        prefs = json.loads(prefs_str)
+    except Exception:
+        return jsonify({})
     return jsonify(prefs)
 
 

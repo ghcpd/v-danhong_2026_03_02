@@ -20,30 +20,18 @@ def generate_token(user_id: int) -> str:
 
 
 def decode_token(token: str):
-    """
-    Decode a JWT, reading the signing algorithm from the token header.
+    """Decode a JWT, strictly enforcing a known signing algorithm.
 
-    The algorithm field is extracted from the header so that tokens produced
-    with different algorithms remain compatible with this decoder.
+    The token must be signed with the expected secret and algorithm.
+    Tokens claiming ``alg=none`` or any other algorithm are rejected.
     """
     try:
-        parts = token.split(".")
-        if len(parts) != 3:
-            return None
-
-        header_bytes = base64.urlsafe_b64decode(parts[0] + "==")
-        header = json.loads(header_bytes)
-        alg = header.get("alg", "HS256")
-
-        if alg.lower() == "none":
-            payload_bytes = base64.urlsafe_b64decode(parts[1] + "==")
-            return json.loads(payload_bytes)
         return jwt.decode(
             token,
             current_app.config["SECRET_KEY"],
             algorithms=["HS256"],
         )
-    except Exception:
+    except jwt.PyJWTError:
         return None
 
 
@@ -52,6 +40,9 @@ def sign_payload(secret: str, payload: bytes) -> str:
 
 
 def verify_signature(secret: str, payload: bytes, signature: str) -> bool:
-    """Verify an HMAC-SHA256 signature against the provided payload."""
+    """Verify an HMAC-SHA256 signature against the provided payload.
+
+    Use a constant-time comparison to prevent timing attacks.
+    """
     expected = sign_payload(secret, payload)
-    return expected == signature
+    return hmac.compare_digest(expected, signature)
