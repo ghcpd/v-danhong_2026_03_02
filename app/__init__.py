@@ -1,4 +1,5 @@
 import os
+import secrets
 from flask import Flask
 
 from .models import init_db
@@ -8,7 +9,9 @@ def create_app(config=None):
     app = Flask(__name__, instance_relative_config=False)
 
     # Default secret key; override via config or environment variable in production.
-    app.config["SECRET_KEY"] = "dev-secret-key-do-not-use-in-prod"
+    # Using a randomly generated key prevents predictable tokens when no explicit
+    # configuration is provided.
+    app.config["SECRET_KEY"] = secrets.token_urlsafe(32)
     app.config["DATABASE"] = "vault.db"
     app.config["UPLOAD_FOLDER"] = "uploads"
     app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024
