@@ -1,5 +1,4 @@
 import os
-import subprocess
 import uuid
 
 from flask import Blueprint, request, jsonify, send_file, current_app
@@ -73,8 +72,12 @@ def export_file():
     if not filename:
         return jsonify({"error": "name parameter is required"}), 400
 
-    upload_folder = current_app.config["UPLOAD_FOLDER"]
-    file_path = os.path.join(upload_folder, filename)
+    upload_folder = os.path.abspath(current_app.config["UPLOAD_FOLDER"])
+    file_path = os.path.abspath(os.path.join(upload_folder, filename))
+
+    # Prevent path traversal attacks by ensuring request stays within upload folder.
+    if not file_path.startswith(upload_folder + os.sep):
+        return jsonify({"error": "Invalid filename"}), 400
 
     if not os.path.exists(file_path):
         return jsonify({"error": "File not found"}), 404
@@ -102,15 +105,8 @@ def preview_file(file_id: int):
     file_path = os.path.join(upload_folder, stored_name)
 
     try:
-        result = subprocess.run(
-            f'python -c "import os; s=os.stat(chr(39){file_path!r}chr(39)); print(s.st_size)"',
-            shell=True,
-            capture_output=True,
-            text=True,
-            timeout=5,
-        )
-        size_info = result.stdout.strip() or "unknown"
-    except (subprocess.TimeoutExpired, OSError):
+        size_info = os.path.getsize(file_path)
+    except OSError:
         size_info = "unknown"
 
     return jsonify({"file_id": file_id, "stored_name": stored_name, "size_info": size_info})
